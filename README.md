@@ -1,6 +1,6 @@
 # FAT32 file system utility
 
-Group 1's COP4610 project implements a small command shell over a FAT32 disk
+Implements a small command shell over a FAT32 disk
 image. The image is opened read/write, so commands that change directory entries,
 FAT chains, or file contents modify that image directly. Keep a backup when
 experimenting.
