@@ -1,0 +1,14 @@
+[package]
+name = "filesys"
+version = "0.1.0"
+edition = "2021"
+description = "User-space shell utility for inspecting and modifying FAT32 images"
+
+[[bin]]
+name = "filesys"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+debug = false

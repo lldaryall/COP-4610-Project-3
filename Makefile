@@ -1,24 +1,20 @@
-CC ?= gcc
-CFLAGS ?= -std=c99 -Wall -Wextra -Wpedantic -O2
-CPPFLAGS += -Iinclude
-SRC := $(wildcard src/*.c)
-OBJ := $(patsubst src/%.c,build/%.o,$(SRC))
-BIN := bin/filesys
+BIN_DIR := bin
+TARGET  := $(BIN_DIR)/filesys
+SOURCES := $(wildcard src/*.rs src/commands/*.rs) Cargo.toml
 
 .PHONY: all clean run
-all: $(BIN)
 
-$(BIN): $(OBJ) | bin
-	$(CC) $(CFLAGS) $(OBJ) -o $@
+all: $(TARGET)
 
-build/%.o: src/%.c include/filesys.h | build
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
-
-build bin:
-	mkdir -p $@
-
-run: $(BIN)
-	$(BIN) $(IMAGE)
+# Cargo does the real build; the result is copied into bin/ as required.
+$(TARGET): $(SOURCES)
+	cargo build --release
+	mkdir -p $(BIN_DIR)
+	cp target/release/filesys $(TARGET)
 
 clean:
-	rm -rf build bin
+	cargo clean
+	rm -rf $(BIN_DIR)
+
+run: $(TARGET)
+	$(TARGET) $(IMAGE)
