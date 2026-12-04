@@ -2,6 +2,8 @@
 #include "filesys.h"
 
 #include <ctype.h>
+#include <errno.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -95,10 +97,24 @@ void command_lsof(void) {
 void command_lseek(int argc, char **argv) {
     if (argc != 4) { puts("usage: lseek FD OFFSET SET|CUR|END"); return; }
     int fd = atoi(argv[1]); if (!open_index(fd)) { puts("lseek: invalid descriptor"); return; }
-    char *end; long delta = strtol(argv[2], &end, 10); if (*end) { puts("lseek: invalid offset"); return; }
-    long base = !strcmp(argv[3], "SET") ? 0 : !strcmp(argv[3], "CUR") ? open_files[fd].position :
-        !strcmp(argv[3], "END") ? open_files[fd].size : -1;
-    if (base < 0 || base + delta < 0 || base + delta > UINT32_MAX) { puts("lseek: invalid whence or offset"); return; }
+    char *end;
+    errno = 0;
+    int64_t delta = strtoll(argv[2], &end, 10);
+    if (*end || errno == ERANGE) { puts("lseek: invalid offset"); return; }
+    int64_t base;
+    if (!strcmp(argv[3], "SET")) {
+        base = 0;
+    } else if (!strcmp(argv[3], "CUR")) {
+        base = (int64_t)open_files[fd].position;
+    } else if (!strcmp(argv[3], "END")) {
+        base = (int64_t)open_files[fd].size;
+    } else {
+        base = -1;
+    }
+    if (base < 0 || delta < -base || delta > (int64_t)UINT32_MAX - base) {
+        puts("lseek: invalid whence or offset");
+        return;
+    }
     open_files[fd].position = (uint32_t)(base + delta);
     printf("%u\n", open_files[fd].position);
 }
