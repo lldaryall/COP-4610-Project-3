@@ -15,10 +15,16 @@ pub fn cd(shell: &mut Shell, args: &[Token]) -> FsResult<()> {
     Ok(())
 }
 
-/// Lists every entry (including "." and "..") in the current directory.
+/// Prints each entry in the cwd on its own line, including "." and "..".
 pub fn ls(shell: &mut Shell, args: &[Token]) -> FsResult<()> {
     expect_args(args, 0, "ls")?;
-    for entry in dir::read_dir(&shell.fs, shell.current_cluster)? {
+    let entries = dir::read_dir(&shell.fs, shell.current_cluster)?;
+    // The FAT32 root directory has no "." or ".." entries on disk.
+    if !entries.iter().any(|e| e.is_dot()) {
+        println!(".");
+        println!("..");
+    }
+    for entry in &entries {
         println!("{}", entry.name);
     }
     Ok(())

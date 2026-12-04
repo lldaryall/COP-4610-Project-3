@@ -235,13 +235,12 @@ impl Fat32 {
 
     /// Marks every cluster in the chain starting at `first_cluster` as free.
     pub fn free_cluster_chain(&mut self, first_cluster: u32) -> FsResult<()> {
-        if first_cluster == 0 {
+        if first_cluster == FREE_CLUSTER {
             return Ok(());
         }
-        for cluster in self.cluster_chain(first_cluster)? {
-            self.fat_set(cluster, FREE_CLUSTER)?;
-        }
-        Ok(())
+        // Walk the whole chain first so a corrupt chain leaves the FAT untouched.
+        let chain = self.cluster_chain(first_cluster)?;
+        chain.into_iter().try_for_each(|cluster| self.fat_set(cluster, FREE_CLUSTER))
     }
 
     /// Returns the byte offset of the FSInfo sector if it is present and valid.

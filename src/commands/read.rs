@@ -80,11 +80,11 @@ pub fn lseek(shell: &mut Shell, args: &[Token]) -> FsResult<()> {
     Ok(())
 }
 
-/// Prints up to SIZE bytes from the file's position and advances it.
+/// Prints up to SIZE bytes from the file's offset, stopping at end of file,
+/// and moves the offset past the bytes read.
 pub fn read(shell: &mut Shell, args: &[Token]) -> FsResult<()> {
     expect_args(args, 2, "read FILENAME SIZE")?;
     let name = &args[0].text;
-    let size = parse_number(&args[1].text, "SIZE")?;
     let found = shell.lookup_file(name)?;
     let file = shell
         .open_files
@@ -93,38 +93,36 @@ pub fn read(shell: &mut Shell, args: &[Token]) -> FsResult<()> {
     if !file.mode.can_read() {
         return Err(format!("'{}' is not open for reading", name));
     }
+    let size = parse_number(&args[1].text, "SIZE")?;
 
     let start = file.position.min(found.size());
-    let end = start.saturating_add(size).min(found.size());
-    let data = read_file_data(&shell.fs, &found, start, end - start)?;
-    file.position = end;
+    let len = size.min(found.size() - start);
+    let data = read_file_data(&shell.fs, &found, start, len)?;
+    file.position = start + len;
 
     let mut out = io::stdout().lock();
     out.write_all(&data).and_then(|_| writeln!(out)).map_err(|e| e.to_string())
 }
 
-/// Reads `len` bytes of the file starting at byte `offset`.
-/// The caller guarantees `offset + len` does not exceed the file size.
+/// Reads `len` bytes of the file starting at byte `offset`, one cluster at a time.
 fn read_file_data(fs: &Fat32, found: &FoundEntry, offset: u32, len: u32) -> FsResult<Vec<u8>> {
-    let mut data = Vec::with_capacity(len as usize);
-    if len == 0 || found.first_cluster() == 0 {
-        return Ok(data);
+    if len == 0 {
+        return Ok(Vec::new());
     }
     let cluster_size = fs.boot.cluster_size();
     let chain = fs.cluster_chain(found.first_cluster())?;
-    let mut pos = offset;
-    let end = offset + len;
-    while pos < end {
-        let index = (pos / cluster_size) as usize;
-        let within = pos % cluster_size;
+    let mut data = vec![0u8; len as usize];
+    let mut done = 0u32;
+    while done < len {
+        let pos = offset + done;
         let cluster = *chain
-            .get(index)
+            .get((pos / cluster_size) as usize)
             .ok_or_else(|| "file is shorter on disk than its recorded size".to_string())?;
-        let chunk = (cluster_size - within).min(end - pos);
-        let mut buf = vec![0u8; chunk as usize];
-        fs.read_bytes(fs.cluster_offset(cluster) + within as u64, &mut buf)?;
-        data.extend_from_slice(&buf);
-        pos += chunk;
+        let within = pos % cluster_size;
+        let take = (cluster_size - within).min(len - done);
+        let buf = &mut data[done as usize..(done + take) as usize];
+        fs.read_bytes(fs.cluster_offset(cluster) + within as u64, buf)?;
+        done += take;
     }
     Ok(data)
 }

@@ -1,6 +1,6 @@
 //! Part 6: `rm` and `rmdir`.
 
-use crate::dir;
+use crate::dir::{self, FoundEntry};
 use crate::fat32::FsResult;
 use crate::lexer::Token;
 use crate::shell::{expect_args, Shell};
@@ -9,14 +9,11 @@ use crate::shell::{expect_args, Shell};
 pub fn rm(shell: &mut Shell, args: &[Token]) -> FsResult<()> {
     expect_args(args, 1, "rm FILENAME")?;
     let name = &args[0].text;
-    let found = shell.lookup_file(name)?;
-    if shell.open_files.is_open(found.offset) {
-        return Err(format!("'{}' is open; close it before removing", name));
+    let target = shell.lookup_file(name)?;
+    if shell.open_files.is_open(target.offset) {
+        return Err(format!("'{}' is open; close it first", name));
     }
-    // Remove the entry first: if freeing fails afterwards, the worst case
-    // is leaked clusters rather than an entry pointing at free space.
-    dir::remove_entry(&shell.fs, &found)?;
-    shell.fs.free_cluster_chain(found.first_cluster())
+    delete_entry(shell, &target)
 }
 
 /// Deletes an empty directory from the cwd and frees its clusters.
@@ -26,17 +23,25 @@ pub fn rmdir(shell: &mut Shell, args: &[Token]) -> FsResult<()> {
     if name == "." || name == ".." {
         return Err(format!("cannot remove '{}'", name));
     }
-    let found = shell.lookup(name)?;
-    if !found.is_dir() {
+    let target = shell.lookup(name)?;
+    if !target.is_dir() {
         return Err(format!("'{}' is not a directory", name));
     }
-    if shell.open_files.any_in_dir(found.first_cluster()) {
-        return Err(format!("a file inside '{}' is open", name));
+    if shell.open_files.any_in_dir(target.first_cluster()) {
+        return Err(format!("a file in '{}' is open", name));
     }
-    let children = dir::read_dir(&shell.fs, found.first_cluster())?;
-    if children.iter().any(|child| !child.is_dot()) {
+    if !is_empty_dir(shell, target.first_cluster())? {
         return Err(format!("'{}' is not empty", name));
     }
-    dir::remove_entry(&shell.fs, &found)?;
-    shell.fs.free_cluster_chain(found.first_cluster())
+    delete_entry(shell, &target)
+}
+
+fn is_empty_dir(shell: &Shell, cluster: u32) -> FsResult<bool> {
+    Ok(dir::read_dir(&shell.fs, cluster)?.iter().all(FoundEntry::is_dot))
+}
+
+/// Removes the entry before freeing its data, so a failure can only leak clusters.
+fn delete_entry(shell: &mut Shell, target: &FoundEntry) -> FsResult<()> {
+    dir::remove_entry(&shell.fs, target)?;
+    shell.fs.free_cluster_chain(target.first_cluster())
 }
