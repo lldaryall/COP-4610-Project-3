@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
     if (argc != 2) { fprintf(stderr, "usage: %s IMAGE\n", argv[0]); return 2; }
     if (!mount_image(argv[1])) return 1;
     while (1) {
-        printf("filesys:%s> ", fs.cwd); fflush(stdout);
+        printf("[%s]/[%s]/> ", fs.image_name, fs.cwd); fflush(stdout);
         if (!fgets(line, sizeof(line), stdin)) break;
         int n = tokenize(line, tokens, 128);
         if (n > 128) { puts("too many command arguments"); continue; }

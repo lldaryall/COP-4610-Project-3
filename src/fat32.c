@@ -63,6 +63,11 @@ int mount_image(const char *path) {
     }
     fs.current_cluster = fs.root_cluster;
     strcpy(fs.cwd, "/");
+    const char *base_name = strrchr(path, '/');
+    const char *windows_base = strrchr(path, '\\');
+    if (!base_name || (windows_base && windows_base > base_name)) base_name = windows_base;
+    base_name = base_name ? base_name + 1 : path;
+    snprintf(fs.image_name, sizeof(fs.image_name), "%s", base_name);
     memset(open_files, 0, sizeof(open_files));
     return 1;
 }
@@ -126,6 +131,15 @@ void set_entry_cluster(DirEntry *e, uint32_t c) {
 
 static void format_short_name(const char *input, uint8_t output[11]) {
     memset(output, ' ', 11);
+    if (!strcmp(input, ".")) {
+        output[0] = '.';
+        return;
+    }
+    if (!strcmp(input, "..")) {
+        output[0] = '.';
+        output[1] = '.';
+        return;
+    }
     const char *dot = strrchr(input, '.');
     size_t base = dot ? (size_t)(dot - input) : strlen(input);
     size_t ext = dot ? strlen(dot + 1) : 0;
@@ -209,10 +223,17 @@ int resolve_directory(const char *path, uint32_t *cluster, char *canonical, size
 }
 
 void command_info(void) {
-    printf("Bytes per sector: %u\nSectors per cluster: %u\nReserved sectors: %u\n",
-        fs.bytes_per_sector, fs.sectors_per_cluster, fs.reserved_sectors);
-    printf("FAT count: %u\nSectors per FAT: %u\nRoot cluster: %u\n",
-        fs.fat_count, fs.sectors_per_fat, fs.root_cluster);
+    uint32_t data_sectors = fs.total_sectors - fs.reserved_sectors -
+        fs.fat_count * fs.sectors_per_fat;
+    uint32_t data_clusters = data_sectors / fs.sectors_per_cluster;
+    uint64_t entries_per_fat = (uint64_t)fs.sectors_per_fat *
+        fs.bytes_per_sector / sizeof(uint32_t);
+    printf("Root cluster: %u\n", fs.root_cluster);
+    printf("Bytes per sector: %u\n", fs.bytes_per_sector);
+    printf("Sectors per cluster: %u\n", fs.sectors_per_cluster);
+    printf("Total clusters in data region: %u\n", data_clusters);
+    printf("Entries in one FAT: %llu\n", (unsigned long long)entries_per_fat);
+    printf("Image size (bytes): %llu\n", (unsigned long long)fs.image_size);
 }
 
 void command_cd(int argc, char **argv) {

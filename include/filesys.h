@@ -34,6 +34,7 @@ typedef struct {
     uint32_t total_sectors;
     uint64_t image_size;
     char cwd[1024];
+    char image_name[256];
 } FileSystem;
 
 typedef struct {
@@ -42,7 +43,9 @@ typedef struct {
     uint32_t first_cluster;
     uint32_t size;
     uint32_t position;
+    char mode[4];
     char name[256];
+    char path[1024];
 } OpenFile;
 
 extern FileSystem fs;
