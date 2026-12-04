@@ -1,9 +1,8 @@
-# FAT32 file system utility
+# COP4610 Project 3: FAT32 File System
 
-Implements a small command shell over a FAT32 disk
-image. The image is opened read/write, so commands that change directory entries,
-FAT chains, or file contents modify that image directly. Keep a backup when
-experimenting.
+Group 1's project is a C99 shell that reads and updates a FAT32 disk image. It
+opens the image read/write. Run experiments on a copy so the supplied image
+remains unchanged.
 
 ## Group members
 
@@ -11,114 +10,192 @@ experimenting.
 - Cole Dunlop (`cjd21d`)
 - Ermithe Tilusca (`et24f`)
 
-## Division of labor
+## Division of labor before implementation
+
+This is the group's initial assignment of work.
 
 ### Part 1: Mounting the image
 
-- Ermithe: packed directory entry and boot-sector parsing, mount validation,
-  missing-image error, directory lookup helper.
-- Darya: command loop and prompt, `info`, `exit`, and cleanup.
+- Ermithe: boot-sector and directory-entry structures, image mounting, missing
+  file error, and directory lookup helper.
+- Darya: shell loop and prompt, `info`, `exit`, and memory cleanup.
 
 ### Part 2: Navigation
 
-- Ermithe: `cd` and working-directory state.
-- Cole: `ls`, including dot entries and skipping long-name entries.
-- Shared: directory-entry lookup and FAT cluster traversal.
+- Ermithe: `cd` and current working directory state.
+- Cole: `ls`, including `.` and `..`, and skipping long-name entries.
+- Pair: shared directory-entry reader for both commands.
 
 ### Part 3: Create
 
-- Darya: `mkdir`, `creat`, `allocate_free_cluster`, and directory-entry creation.
-- Cole: review and tests; reuses the allocator in deletion.
+- Darya: `mkdir`, `creat`, `allocate_free_cluster`, and directory-entry writing.
+- Cole: review and tests; reuse the allocator for deletion.
 
 ### Part 4: Read
 
-- Darya: `open`, `close`, and the ten-entry open-file table.
+- Darya: `open`, `close`, and the ten-file open table.
 - Ermithe: `lsof` and `lseek`.
 - Cole: `read`.
 
 ### Part 5: Update
 
 - Ermithe: `write` and `mv`.
-- Darya: pairs on write cluster extension using the shared allocator; tests
-  `mv` requirements (source file closed and destination is a directory).
+- Darya and Ermithe: pair on write cluster extension using the shared
+  allocator; Darya tests the `mv` rules for closed files and directory targets.
 
 ### Part 6: Delete
 
 - Cole: `rm`, `rmdir`, and `free_cluster_chain`.
-- Ermithe: reviews deletion and verifies cluster reclamation and image integrity.
+- Ermithe: review and test cluster reclamation and image integrity.
 
-### Documentation and structure
+### Shared documentation and project structure
 
-- Darya: Makefile and `src/` / `include/` project structure.
-- Ermithe: this README, file listing, and build/run instructions.
+- Darya: Makefile and `src/` / `include/` layout.
+- Ermithe: README, file listing, and compile/run instructions.
 - Cole: code cleanup, comments, line length under 100 columns, no stray prints,
   and final division-of-labor update.
-- All: test against the supplied image; mount with loopback and inspect changes
-  with a hex editor.
+- All: test with the supplied image and inspect changes with a hex editor or
+  FAT32 loopback mount.
 
-## Project files
+## Final division of labor
+
+This is the final responsibility record for the submitted implementation.
+
+- **Darya:** shell lifecycle, prompt, `info`, `exit`, cleanup, `mkdir`, `creat`,
+  shared cluster allocation and directory-entry creation, `open`, `close`, and
+  the open-file table; pairs on cluster extension and tests `mv` rules.
+- **Cole:** `ls`, `read`, `rm`, `rmdir`, cluster-chain reclamation, review and
+  testing of create work, and code cleanup.
+- **Ermithe:** mount and FAT32 metadata handling, directory lookup, `cd`,
+  `lsof`, `lseek`, `write`, `mv`, README, and deletion review/testing.
+- **All:** test the program with a copy of the supplied image.
+
+## Project files and structure
 
 ```text
 filesys/
+├── Makefile
+├── README.md
 ├── include/
 │   └── filesys.h
-├── src/
-│   ├── commands.c
-│   ├── fat32.c
-│   └── main.c
-├── Makefile
-└── README.md
+└── src/
+    ├── commands.c
+    ├── fat32.c
+    └── main.c
 ```
 
-## Build and run
+- `include/filesys.h` defines the FAT32 structures and shared interfaces.
+- `src/main.c` mounts the image, reads shell input, and dispatches commands.
+- `src/fat32.c` parses the boot sector and implements FAT, directory lookup,
+  navigation, listing, and `info` support.
+- `src/commands.c` implements create, open/read/write, move, and delete
+  commands.
+- `Makefile` builds the `bin/filesys` executable.
+- `.gitignore` excludes build output and local test images.
 
-Requires a C99 compiler and `make` (for example, GCC and GNU Make on Linux).
+## Requirements
+
+- C99 compiler, such as GCC
+- GNU Make
+- Standard C library only
+
+## Compile and run
+
+From the project root, build the executable:
 
 ```sh
 make
+```
+
+The Makefile places the executable at `bin/filesys`. Pass the image path as the
+first program argument:
+
+```sh
 ./bin/filesys /path/to/fat32.img
 ```
 
-The Makefile's optional run target accepts the image through `IMAGE`:
+To use the course archive in the project directory and preserve the original
+image, extract it and copy it before running:
 
 ```sh
-make run IMAGE=/path/to/fat32.img
+tar -xzf fat32-image.tar.gz
+cp fat32.img fat32-test.img
+./bin/filesys ./fat32-test.img
 ```
 
-The shell prompt shows the current directory. Commands currently provided are
-`info`, `cd`, `ls`, `mkdir`, `creat`, `open`, `close`, `lsof`, `lseek`, `read`,
-`write`, `mv`, `rm`, `rmdir`, `help`, and `exit`.
+The course requires the program to compile and run on Linprog. The same Makefile
+builds the program there. To remove compiled files and rebuild, run:
 
-### Command forms
+```sh
+make clean
+make
+```
+
+## Commands
+
+The prompt displays the image name and current path. Enter commands one at a
+time at that prompt. `exit` returns to the operating-system shell.
 
 ```text
 info
 cd [DIRECTORY]
 ls [DIRECTORY]
-mkdir NAME
-creat NAME
-open FILE             # prints the descriptor (0 through 9)
-close FD
+mkdir DIRECTORY
+creat FILENAME
+open FILENAME -r|-w|-rw|-wr
+close FILENAME
 lsof
-lseek FD OFFSET SET|CUR|END
-read FD BYTE_COUNT
-write FD TEXT...
+lseek FILENAME OFFSET
+read FILENAME SIZE
+write FILENAME "STRING"
 mv SOURCE DESTINATION_DIRECTORY
-rm FILE
+rm FILENAME
 rmdir DIRECTORY
 exit
 ```
 
-Names use FAT 8.3 format. `write` overwrites from the descriptor's current
-position and extends the file when needed; seeking beyond end-of-file is not
-supported. `mv` accepts a destination directory, requires regular files to be
-closed, and rejects a same-name entry in the destination.
+`info` prints root cluster, bytes per sector, sectors per cluster, data-region
+cluster count, entries in one FAT, and image size. Names use FAT 8.3 format.
+`open` supports read-only (`-r`), write-only (`-w`), and read/write (`-rw` or
+`-wr`) modes, with at most ten files open. `lseek` sets the byte offset and
+rejects offsets past end-of-file. `read` and `write` use the stored offset;
+`write` extends the file when needed. `mv` requires the source file to be closed
+and the destination to be a directory. `rmdir` only removes empty directories.
 
-## Validation notes
+## Test procedure
 
-The included sample image is a 64 MiB FAT32 image with 512-byte sectors, one
-sector per cluster, two FAT copies, and root cluster 2. Check image size and
-FAT32 metadata with `info`. Before and after write operations, inspect a copy of
-the image in a hex editor or mount it read-only on a system that supports FAT32
-loopback mounts. Never mount the same writable image simultaneously in this
-utility and another program.
+The supplied image is a 64 MiB FAT32 image. Keep it as a local test input; do
+not add it, `fat32-test.img`, `build/`, or `bin/` to the Git submission. The
+repository deliverables are `src/`, `include/`, `Makefile`, and `README.md`.
+
+After building, copy the original image and run the shell:
+
+```sh
+cp fat32.img fat32-test.img
+./bin/filesys ./fat32-test.img
+```
+
+At the program prompt, test these operations in order:
+
+```text
+info
+ls
+mkdir TESTDIR
+creat TEST.TXT
+open TEST.TXT -rw
+write TEST.TXT "Hello from FAT32"
+lseek TEST.TXT 0
+read TEST.TXT 16
+close TEST.TXT
+mv TEST.TXT TESTDIR
+cd TESTDIR
+ls
+rm TEST.TXT
+cd ..
+rmdir TESTDIR
+exit
+```
+
+For a fresh test, copy `fat32.img` to `fat32-test.img` again. Inspect the copy
+with a hex editor or a read-only FAT32 mount. Do not mount the same image
+writable in this utility and another program at the same time.
