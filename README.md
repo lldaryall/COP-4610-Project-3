@@ -22,7 +22,8 @@ contents modify that image directly. Keep a backup when experimenting.
 ### Part 2: Navigation
 
 - Ermithe: `cd` and working-directory state.
-- Cole: `ls`, including dot entries and skipping long-name entries.
+- Cole: `ls` (`commands/navigate.rs`), including "." and ".." (printed in the root,
+  where FAT32 stores none) and skipping long-name and volume-label entries.
 - Shared: directory-entry lookup and FAT cluster traversal.
 
 ### Part 3: Create
@@ -34,7 +35,8 @@ contents modify that image directly. Keep a backup when experimenting.
 
 - Darya: `open`, `close`, and the ten-entry open-file table.
 - Ermithe: `lsof` and `lseek`.
-- Cole: `read`.
+- Cole: `read` (`commands/read.rs`): reads from the stored offset, stops at end of
+  file, and errors on missing files, directories, unopened or write-only files.
 
 ### Part 5: Update
 
@@ -44,15 +46,17 @@ contents modify that image directly. Keep a backup when experimenting.
 
 ### Part 6: Delete
 
-- Cole: `rm`, `rmdir`, and `free_cluster_chain`.
+- Cole: `rm`, `rmdir` (`commands/delete.rs`), and `free_cluster_chain` (`fat32.rs`),
+  which checks the whole chain before freeing any cluster.
 - Ermithe: reviews deletion and verifies cluster reclamation and image integrity.
 
 ### Documentation and structure
 
 - Darya: Makefile and `src/` / `include/` project structure.
 - Ermithe: this README, file listing, and build/run instructions.
-- Cole: code cleanup, comments, line length under 100 columns, no stray prints,
-  and final division-of-labor update.
+- Cole: code cleanup (comments, line length under 100 columns, no stray prints),
+  testing his commands with `fsck_msdos` on a FAT32 test image, and final
+  division-of-labor update.
 - All: test against the supplied image; mount with loopback and inspect changes
   with a hex editor.
 
